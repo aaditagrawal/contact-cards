@@ -21,7 +21,7 @@ function vcardTypeMap(label: string): string {
 
 function socialUrl(platform: string, handle: string): string {
   // If it already looks like a URL, use as-is
-  if (handle.startsWith('http://') || handle.startsWith('https://')) {
+  if (/^https?:\/\//i.test(handle)) {
     return handle
   }
   const clean = handle.replace(/^@/, '')
@@ -58,43 +58,43 @@ function escapeText(value: string): string {
     .replace(/,/g, '\\,')
 }
 
+// URI and date values cannot contain line breaks or use vCard text escapes.
+function isSingleLine(value: string) {
+  return value !== '' && !/[\r\n]/.test(value)
+}
+
 export function generateVCard(contact: ContactState): string {
   const lines: string[] = ['BEGIN:VCARD', 'VERSION:3.0']
 
-  // Name
+  // vCard 3.0 requires FN and N even when the user shares no name.
   if (contact.useAlias) {
     lines.push(`FN:${escapeText(contact.alias)}`)
     lines.push(`N:${escapeText(contact.alias)};;;;`)
   } else {
-    const parts = [contact.firstName, contact.middleName, contact.lastName].filter(Boolean)
-    const full = [contact.prefix, ...parts, contact.suffix].filter(Boolean).join(' ')
-    if (full) {
-      lines.push(`FN:${escapeText(full)}`)
-      // N: Last;First;Middle;Prefix;Suffix
-      lines.push(
-        `N:${escapeText(contact.lastName)};${escapeText(contact.firstName)};${escapeText(contact.middleName)};${escapeText(contact.prefix)};${escapeText(contact.suffix)}`,
-      )
-    }
+    const { prefix, firstName, middleName, lastName, suffix } = contact
+    const full = [prefix, firstName, middleName, lastName, suffix].filter(Boolean).join(' ')
+    lines.push(`FN:${escapeText(full)}`)
+    lines.push(`N:${[lastName, firstName, middleName, prefix, suffix].map(escapeText).join(';')}`)
   }
 
   // Phones
   for (const p of contact.phones) {
     if (p.enabled && p.value) {
-      lines.push(`TEL;TYPE=${vcardTypeMap(p.type)}:${p.value}`)
+      lines.push(`TEL;TYPE=${vcardTypeMap(p.type)}:${escapeText(p.value)}`)
     }
   }
 
   // Emails
   for (const e of contact.emails) {
     if (e.enabled && e.value) {
-      lines.push(`EMAIL;TYPE=${vcardTypeMap(e.type)}:${e.value}`)
+      lines.push(`EMAIL;TYPE=${vcardTypeMap(e.type)}:${escapeText(e.value)}`)
     }
   }
 
-  // Websites
+  // RFC 2426 §4 allows no parameters on URL.
   for (const w of contact.websites) {
-    if (w.enabled && w.value) {
-      lines.push(`URL;TYPE=${vcardTypeMap(w.type)}:${w.value}`)
+    if (w.enabled && isSingleLine(w.value)) {
+      lines.push(`URL:${w.value}`)
     }
   }
 
@@ -127,14 +127,14 @@ export function generateVCard(contact: ContactState): string {
 
   // Social profiles
   for (const s of contact.socials) {
-    if (s.enabled && s.value) {
+    if (s.enabled && isSingleLine(s.value)) {
       const url = socialUrl(s.platform, s.value)
       lines.push(`X-SOCIALPROFILE;TYPE=${s.platform.replace(/[^A-Za-z0-9]/g, '')}:${url}`)
     }
   }
 
   // Birthday
-  if (contact.birthday.enabled && contact.birthday.value) {
+  if (contact.birthday.enabled && isSingleLine(contact.birthday.value)) {
     lines.push(`BDAY:${contact.birthday.value}`)
   }
 
@@ -171,5 +171,5 @@ export function generateVCard(contact: ContactState): string {
   }
 
   lines.push('END:VCARD')
-  return lines.join('\r\n')
+  return lines.join('\r\n') + '\r\n'
 }

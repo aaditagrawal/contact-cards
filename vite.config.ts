@@ -12,7 +12,8 @@ const config = defineConfig({
   },
   plugins: [
     devtools(),
-    nitro(),
+    // Component tests render React directly, without Nitro's dev SSR server.
+    !process.env.VITEST && nitro(),
     {
       name: 'stylex-compiler',
       enforce: 'pre',
