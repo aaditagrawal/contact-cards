@@ -19,6 +19,18 @@ interface DisplayField {
 
 type CardOrientation = 'horizontal' | 'vertical'
 
+function qrCodeError(value: string) {
+  // In Unicode mode a valid surrogate pair is a single code point outside this range.
+  if (/[\uD800-\uDFFF]/u.test(value)) {
+    return 'The QR code can’t include an incomplete character. Retype the affected text.'
+  }
+  // A vCard contains CRLF, so qrcode.react uses byte mode. Version 40-M holds 2,331 bytes.
+  if (new TextEncoder().encode(value).length > 2331) {
+    return 'Too much text for one QR code. Shorten a field or uncheck it to download.'
+  }
+  return null
+}
+
 export function CardPreview({ state, accentColor }: CardPreviewProps) {
   const cardRef = useRef<HTMLDivElement>(null)
   const [orientation, setOrientation] = useState<CardOrientation>('horizontal')
@@ -95,6 +107,25 @@ export function CardPreview({ state, accentColor }: CardPreviewProps) {
 
   const hasContent = displayName || subtitleParts.length > 0 || enabledFields.length > 0
   const isHorizontal = orientation === 'horizontal'
+  const error = qrCodeError(vcardString)
+  const canDownload = hasContent && !error
+  const placeholderSize = isHorizontal ? 100 : 140
+  const qrCode = canDownload ? (
+    <QRCodeSVG
+      value={vcardString}
+      size={isHorizontal ? 100 : 210}
+      level="M"
+      bgColor={accentColor}
+      fgColor="#ffffff"
+    />
+  ) : (
+    <div
+      className={classNames.cardPreview15}
+      style={{ width: placeholderSize, height: placeholderSize }}
+    >
+      <span className={classNames.cardPreview16}>QR code</span>
+    </div>
+  )
 
   return (
     <div className={classNames.cardPreview0}>
@@ -146,21 +177,7 @@ export function CardPreview({ state, accentColor }: CardPreviewProps) {
                 </div>
               )}
             </div>
-            <div className={classNames.cardPreview14}>
-              {hasContent ? (
-                <QRCodeSVG
-                  value={vcardString}
-                  size={100}
-                  level="M"
-                  bgColor={accentColor}
-                  fgColor="#ffffff"
-                />
-              ) : (
-                <div className={classNames.cardPreview15} style={{ width: 100, height: 100 }}>
-                  <span className={classNames.cardPreview16}>QR code</span>
-                </div>
-              )}
-            </div>
+            <div className={classNames.cardPreview14}>{qrCode}</div>
           </>
         ) : (
           <>
@@ -183,28 +200,19 @@ export function CardPreview({ state, accentColor }: CardPreviewProps) {
                 </div>
               )}
               <div className={classNames.cardPreview19} />
-              <div className={classNames.cardPreview20}>
-                {hasContent ? (
-                  <QRCodeSVG
-                    value={vcardString}
-                    size={210}
-                    level="M"
-                    bgColor={accentColor}
-                    fgColor="#ffffff"
-                  />
-                ) : (
-                  <div className={classNames.cardPreview15} style={{ width: 140, height: 140 }}>
-                    <span className={classNames.cardPreview16}>QR code</span>
-                  </div>
-                )}
-              </div>
+              <div className={classNames.cardPreview20}>{qrCode}</div>
             </div>
           </>
         )}
       </div>
 
+      {error && (
+        <p role="alert" className={classNames.index166}>
+          {error}
+        </p>
+      )}
       {/* Download button */}
-      <Button onClick={downloadAsPng} disabled={!hasContent} className={classNames.cardPreview21}>
+      <Button onClick={downloadAsPng} disabled={!canDownload} className={classNames.cardPreview21}>
         <IconDownload data-stylex-sized="" className={classNames.cardPreview22} />
         Download PNG
       </Button>

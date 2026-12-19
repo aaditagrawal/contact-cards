@@ -41,6 +41,20 @@ bunx tsc --noEmit
 bun run build
 ```
 
+## Check contact exports
+
+With Node 26 and Bun installed, run `bun run test` for the regression tests and `bun run verify` for the local [TLA-ts](https://github.com/aidenybai/tla-ts) checks. Use `bun run verify -continue` to keep searching after a violation. The checker prints the action domains and invariants for each model. Match the action names to the functions in `verification/*.tla.ts`; `ProgramCode` line numbers refer to generated TLA+.
+
+| Model | Bounds and checks |
+| --- | --- |
+| `identity` | Edit or clear one first name, alias and phone. Switch name mode and toggle the phone. Check privacy, required names and vCard framing. |
+| `values` | Start each sample from Ada. Check phone/email escaping, website and profile URLs, a handle, and CRLF in five programmatic inputs. |
+| `fields` | Enable, edit, clear and disable one of the ten simple fields. Check retained and exported values. |
+| `entries` | Populate two rows in one of six lists, toggle either and remove up to one. Check the selected row and its sibling. |
+| `preview` | Toggle and edit Notes on a named card. Check empty, short, 2,331-byte, 2,332-byte, multibyte and unpaired-surrogate samples against the QR and download controls. |
+
+The first four models import the reducer and serializer. The runner stages temporary copies and supplies unique sequential IDs because TLA-ts cannot run `crypto.randomUUID()`. The preview model uses observations from real server renders of `CardPreview` in its default orientation. The checker explores reachable states within each model separately. It does not prove arbitrary field combinations, all vCard rules, browser timing, PNG capture or scanner compatibility.
+
 ## Usage
 
 1. **Fill in your details** — use the form on the left to enter your contact information. Sections include name, phone, email, websites, professional info, addresses, social profiles, emergency info, and custom fields.
@@ -50,4 +64,4 @@ bun run build
 5. **Preview live** — the card on the right updates in real time as you type.
 6. **Download** — click **Download PNG** to export the card at 3x resolution.
 
-The QR code on the card encodes a standard vCard 3.0 file. Anyone can scan it with their phone camera to save your contact info directly.
+The QR code on the card encodes a vCard 3.0 file. If the encoded card exceeds 2,331 UTF-8 bytes, shorten or uncheck a field to restore the QR code and download. The form keeps your text.
